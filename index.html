@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中医智能舌诊系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); min-height: 100vh; padding: 0; }
+        .app-container { display: flex; height: 100vh; }
+        
+        .sidebar { width: 320px; background: linear-gradient(180deg, #2d3436 0%, #1a1a2e 100%); border-right: 1px solid #444; display: flex; flex-direction: column; color: white; }
+        .sidebar-header { padding: 25px; border-bottom: 1px solid #444; }
+        .sidebar-header h2 { font-size: 1.3rem; margin-bottom: 5px; display: flex; align-items: center; gap: 10px; }
+        .sidebar-header p { font-size: 0.85rem; color: #999; }
+        
+        .patient-list { flex: 1; overflow-y: auto; padding: 15px; }
+        .patient-item { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 18px; margin-bottom: 12px; cursor: pointer; transition: all 0.3s ease; border-left: 4px solid transparent; }
+        .patient-item:hover { background: rgba(255,255,255,0.1); border-left-color: #11998e; }
+        .patient-item.active { background: rgba(17, 153, 142, 0.2); border-left-color: #11998e; }
+        .patient-item .patient-name { font-size: 1.1rem; font-weight: 600; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+        .patient-item .patient-name .gender-badge { font-size: 0.75rem; padding: 3px 8px; border-radius: 10px; background: rgba(255,255,255,0.15); }
+        .patient-item .patient-info { display: flex; gap: 15px; font-size: 0.85rem; color: #aaa; margin-bottom: 10px; }
+        .patient-item .diagnosis-summary { font-size: 0.85rem; color: #888; }
+        .patient-item .diagnosis-summary span { display: inline-block; padding: 3px 8px; background: rgba(17, 153, 142, 0.3); border-radius: 15px; margin-right: 6px; margin-bottom: 4px; }
+        .patient-item .diagnosis-time { font-size: 0.75rem; color: #666; margin-top: 10px; }
+        
+        .main-container { flex: 1; overflow-y: auto; padding: 20px; }
+        .container { max-width: 100%; }
+        
+        .header { text-align: center; margin-bottom: 30px; color: white; }
+        .header h1 { font-size: 2.5rem; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .header p { font-size: 1rem; opacity: 0.9; }
+        .header .reference { font-size: 0.8rem; opacity: 0.7; margin-top: 10px; font-style: italic; }
+        
+        .main-content { background: white; border-radius: 25px; box-shadow: 0 25px 80px rgba(0,0,0,0.4); overflow: hidden; }
+        .tabs { display: flex; background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); border-bottom: 3px solid #dee2e6; }
+        .tab { flex: 1; padding: 20px; text-align: center; cursor: pointer; font-size: 1.1rem; font-weight: 600; color: #495057; transition: all 0.3s ease; position: relative; }
+        .tab:hover { background: rgba(255,255,255,0.8); }
+        .tab.active { color: #11998e; background: white; }
+        .tab.active::after { content: ''; position: absolute; bottom: -3px; left: 0; right: 0; height: 4px; background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); border-radius: 2px 2px 0 0; }
+        
+        .form-section, .result-section { padding: 40px; }
+        .form-group { margin-bottom: 25px; }
+        .form-group label { display: block; margin-bottom: 10px; font-weight: 600; color: #2d3436; font-size: 1rem; }
+        .form-group .required { color: #e17055; margin-left: 5px; }
+        .form-group input[type="text"], .form-group input[type="number"], .form-group select, .form-group textarea { width: 100%; padding: 15px; border: 2px solid #e0e0e0; border-radius: 12px; font-size: 1rem; transition: all 0.3s ease; background: #fafbfc; }
+        .form-group input[type="text"]:focus, .form-group input[type="number"]:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: #11998e; background: white; box-shadow: 0 0 0 4px rgba(17, 153, 142, 0.1); }
+        .form-group textarea { resize: vertical; min-height: 120px; }
+        
+        .photo-upload { display: flex; gap: 20px; flex-wrap: wrap; }
+        .upload-box { flex: 1; min-width: 250px; height: 200px; border: 3px dashed #ced4da; border-radius: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: all 0.3s ease; position: relative; overflow: hidden; background: #fafbfc; }
+        .upload-box:hover { border-color: #11998e; background: rgba(17, 153, 142, 0.03); }
+        .upload-box.has-image { border-style: solid; border-color: #11998e; }
+        .upload-box.has-image .upload-icon, .upload-box.has-image .upload-text { display: none; }
+        .upload-box img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+        .upload-icon { font-size: 3rem; color: #adb5bd; margin-bottom: 10px; }
+        .upload-text { color: #6c757d; font-size: 0.9rem; text-align: center; padding: 0 10px; }
+        .upload-box input[type="file"] { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+        
+        .btn-submit { width: 100%; padding: 18px; background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white; border: none; border-radius: 12px; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 6px 20px rgba(17, 153, 142, 0.4); margin-top: 15px; }
+        .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(17, 153, 142, 0.5); }
+        
+        .result-section { display: none; }
+        .result-section.active { display: block; }
+        
+        .result-card { background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); border-radius: 15px; padding: 30px; margin-bottom: 25px; border-left: 5px solid #11998e; transition: all 0.3s ease; }
+        .result-card h3 { font-size: 1.3rem; color: #2d3436; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; }
+        .result-card .icon { width: 35px; height: 35px; background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 1rem; box-shadow: 0 4px 10px rgba(17, 153, 142, 0.3); }
+        .result-card p, .result-card ul { color: #495057; line-height: 1.8; font-size: 1rem; }
+        .result-card ul { margin-left: 20px; }
+        .result-card li { margin-bottom: 8px; position: relative; padding-left: 12px; }
+        .result-card li::before { content: '✓'; position: absolute; left: 0; color: #11998e; font-weight: bold; }
+        
+        .diagnosis-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 2px solid #e9ecef; }
+        .patient-info { display: flex; gap: 30px; flex-wrap: wrap; }
+        .patient-info .info-item { display: flex; align-items: center; gap: 8px; }
+        .patient-info .info-label { color: #6c757d; font-weight: 600; font-size: 0.95rem; }
+        .patient-info .info-value { color: #2d3436; font-weight: 700; font-size: 1rem; }
+        
+        .btn-back, .btn-new { padding: 12px 25px; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: all 0.3s ease; }
+        .btn-back { background: white; color: #11998e; border: 2px solid #11998e; }
+        .btn-back:hover { background: #11998e; color: white; }
+        .btn-new { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white; border: none; margin-left: 10px; }
+        .btn-new:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(17, 153, 142, 0.4); }
+        
+        .prescription-table { width: 100%; border-collapse: collapse; margin-top: 15px; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .prescription-table th, .prescription-table td { padding: 12px; text-align: left; border-bottom: 1px solid #e9ecef; }
+        .prescription-table th { background: linear-gradient(135deg, rgba(17, 153, 142, 0.1) 0%, rgba(56, 239, 125, 0.1) 100%); color: #11998e; font-weight: 600; font-size: 0.95rem; }
+        .prescription-table tr:hover { background: rgba(17, 153, 142, 0.03); }
+        
+        .syndrome-types { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 15px; }
+        .syndrome-type { display: inline-block; padding: 8px 20px; background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white; border-radius: 25px; font-weight: 600; font-size: 1rem; }
+        .syndrome-type.secondary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .syndrome-type.tertiary { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        
+        .tongue-analysis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-top: 15px; }
+        .tongue-feature { background: white; padding: 15px; border-radius: 10px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+        .tongue-feature .label { font-size: 0.8rem; color: #6c757d; margin-bottom: 6px; }
+        .tongue-feature .value { font-size: 1.2rem; font-weight: 700; color: #2d3436; }
+        
+        .yin-yang-section, .xu-shi-section { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px; }
+        .yin-yang-card, .xu-shi-card { background: white; padding: 20px; border-radius: 12px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .yin-yang-card.yin, .xu-shi-card.xu { border-left: 4px solid #3498db; }
+        .yin-yang-card.yang, .xu-shi-card.shi { border-left: 4px solid #e74c3c; }
+        .yin-yang-card .title, .xu-shi-card .title { font-size: 1.15rem; font-weight: 700; margin-bottom: 8px; }
+        .yin-yang-card.yin .title { color: #3498db; }
+        .yin-yang-card.yang .title { color: #e74c3c; }
+        .xu-shi-card.xu .title { color: #9b59b6; }
+        .xu-shi-card.shi .title { color: #f39c12; }
+        .yin-yang-card .score, .xu-shi-card .score { font-size: 2rem; font-weight: 700; color: #2d3436; }
+        .yin-yang-card .description, .xu-shi-card .description { font-size: 0.85rem; color: #6c757d; margin-top: 6px; }
+        
+        .gaofang-section { margin-top: 15px; }
+        .gaofang-card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 15px; }
+        .gaofang-card .gaofang-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .gaofang-card .gaofang-name { font-size: 1.2rem; font-weight: 700; color: #2d3436; }
+        .gaofang-card .gaofang-time { font-size: 0.85rem; color: #6c757d; padding: 5px 12px; background: rgba(17, 153, 142, 0.1); border-radius: 15px; }
+        .gaofang-card .gaofang-description { color: #495057; font-size: 0.95rem; line-height: 1.6; }
+        .gaofang-card .gaofang-ingredients { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e9ecef; }
+        .gaofang-card .gaofang-ingredients .label { font-size: 0.85rem; color: #6c757d; margin-bottom: 8px; }
+        .gaofang-card .gaofang-ingredients .items { display: flex; flex-wrap: wrap; gap: 6px; }
+        .gaofang-card .gaofang-ingredients .item { padding: 4px 10px; background: rgba(102, 126, 234, 0.1); border-radius: 10px; font-size: 0.85rem; color: #667eea; }
+        .gaofang-suggestion { margin-top: 15px; padding: 15px; background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%); border-radius: 10px; }
+        .gaofang-suggestion .title { font-weight: 600; color: #667eea; margin-bottom: 10px; }
+        .gaofang-suggestion .content { color: #495057; font-size: 0.95rem; line-height: 1.6; }
+        .gaofang-usage { margin-top: 15px; padding: 15px; background: linear-gradient(135deg, rgba(17, 153, 142, 0.05) 0%, rgba(56, 239, 125, 0.05) 100%); border-radius: 10px; }
+        .gaofang-usage .title { font-weight: 600; color: #11998e; margin-bottom: 10px; }
+        .gaofang-usage .content { color: #495057; font-size: 0.95rem; line-height: 1.6; }
+        
+        .warning-box { background: linear-gradient(135deg, #fff3cd 0%, #ffeeba 100%); border-left: 4px solid #ffc107; padding: 15px; border-radius: 0 8px 8px 0; margin-top: 15px; }
+        .warning-box p { color: #856404; font-size: 0.9rem; line-height: 1.5; }
+        
+        .empty-state { text-align: center; padding: 60px 20px; color: #999; }
+        .empty-state .icon { font-size: 4rem; margin-bottom: 20px; }
+        .empty-state h3 { font-size: 1.3rem; margin-bottom: 10px; color: #666; }
+        .empty-state p { font-size: 0.95rem; }
+        
+        .delete-btn { float: right; background: rgba(231, 76, 60, 0.1); color: #e74c3c; border: none; padding: 5px 10px; border-radius: 5px; font-size: 0.75rem; cursor: pointer; transition: all 0.3s ease; }
+        .delete-btn:hover { background: rgba(231, 76, 60, 0.2); }
+        
+        @media (max-width: 900px) {
+            .sidebar { display: none; }
+            .header h1 { font-size: 1.8rem; }
+            .form-section, .result-section { padding: 20px; }
+            .photo-upload { flex-direction: column; }
+            .patient-info { flex-direction: column; gap: 15px; }
+            .diagnosis-header { flex-direction: column; gap: 15px; align-items: flex-start; }
+            .tongue-analysis, .yin-yang-section, .xu-shi-section { grid-template-columns: 1fr; }
+            .syndrome-types { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>📋 患者诊断记录</h2>
+                <p>共 <span id="recordCount">0</span> 条记录</p>
+            </div>
+            <div class="patient-list" id="patientList">
+                <div class="empty-state">
+                    <div class="icon">📝</div>
+                    <h3>暂无诊断记录</h3>
+                    <p>请先录入患者信息进行诊断</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="main-container">
+            <div class="container">
+                <div class="header">
+                    <h1>🌿 中医智能舌诊系统</h1>
+                    <p>传承千年智慧，精准辨证论治</p>
+                    <p class="reference">参考：《中医诊断学》 | 《伤寒舌鉴》 | 王琦医案 | 邓铁涛经验</p>
+                </div>
+
+                <div class="main-content">
+                    <div class="tabs">
+                        <div class="tab active" id="tab-form">信息录入</div>
+                        <div class="tab" id="tab-result">诊断报告</div>
+                    </div>
+
+                    <div class="form-section" id="form-section">
+                        <div class="form-group">
+                            <label>患者姓名 <span class="required">*</span></label>
+                            <input type="text" id="patientName" placeholder="请输入患者姓名">
+                        </div>
+                        <div class="form-group">
+                            <label>年龄 <span class="required">*</span></label>
+                            <input type="number" id="patientAge" placeholder="请输入患者年龄" min="1" max="120">
+                        </div>
+                        <div class="form-group">
+                            <label>性别 <span class="required">*</span></label>
+                            <select id="patientGender">
+                                <option value="">请选择性别</option>
+                                <option value="男">男</option>
+                                <option value="女">女</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>主诉症状 <span class="required">*</span></label>
+                            <textarea id="symptoms" placeholder="请详细描述患者的主要症状，如：头晕乏力、食欲不振、失眠多梦、口干口苦、畏寒怕冷等"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>舌象照片 <span class="required">*</span></label>
+                            <div class="photo-upload">
+                                <div class="upload-box" id="tongueUpload">
+                                    <div class="upload-icon">👅</div>
+                                    <div class="upload-text">点击上传舌面照片</div>
+                                    <input type="file" accept="image/*" id="tongueImage">
+                                </div>
+                                <div class="upload-box" id="sublingualUpload">
+                                    <div class="upload-icon">🩸</div>
+                                    <div class="upload-text">点击上传舌底照片</div>
+                                    <input type="file" accept="image/*" id="sublingualImage">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>详细病案</label>
+                            <textarea id="medicalRecord" placeholder="请输入患者详细病史、既往病史、家族病史、饮食起居习惯等（选填）"></textarea>
+                        </div>
+                        <button class="btn-submit" onclick="submitForm()">开始智能诊断</button>
+                    </div>
+
+                    <div class="result-section" id="result-section">
+                        <div class="diagnosis-header">
+                            <div class="patient-info">
+                                <div class="info-item"><span class="info-label">姓名：</span><span class="info-value" id="resultName">-</span></div>
+                                <div class="info-item"><span class="info-label">年龄：</span><span class="info-value" id="resultAge">-</span></div>
+                                <div class="info-item"><span class="info-label">性别：</span><span class="info-value" id="resultGender">-</span></div>
+                            </div>
+                            <div>
+                                <button class="btn-back" onclick="goBack()">返回修改</button>
+                                <button class="btn-new" onclick="newDiagnosis()">新诊断</button>
+                            </div>
+                        </div>
+
+                        <div class="result-card">
+                            <h3><span class="icon">🔍</span>舌象特征分析</h3>
+                            <div class="tongue-analysis" id="tongueAnalysis"></div>
+                        </div>
+
+                        <div class="result-card">
+                            <h3><span class="icon">⚖️</span>阴阳辨证</h3>
+                            <div class="yin-yang-section" id="yinYangSection"></div>
+                        </div>
+
+                        <div class="result-card">
+                            <h3><span class="icon">📊</span>虚实辨证</h3>
+                            <div class="xu-shi-section" id="xuShiSection"></div>
+                        </div>
+
+                        <div class="result-card">
+                            <h3><span class="icon">🏥</span>体质诊断（兼杂分析）</h3>
+                            <div class="syndrome-types" id="syndromeTypes"></div>
+                            <p id="syndromeDescription">-</p>
+                        </div>
+
+                        <div class="result-card">
+                            <h3><span class="icon">💡</span>辨证思路</h3>
+                            <p id="diagnosisThinking">-</p>
+                        </div>
+
+                        <div class="result-card">
+                            <h3><span class="icon">⚕️</span>治法与治疗思路</h3>
+                            <p id="treatmentMethod">-</p>
+                        </div>
+
+                        <div class="result-card">
+                            <h3><span class="icon">�</span>膏方方案（王琦改良方）</h3>
+                            <div class="gaofang-section" id="gaofangSection"></div>
+                        </div>
+
+                        <div class="result-card">
+                            <h3><span class="icon">��</span>推荐处方</h3>
+                            <table class="prescription-table" id="prescriptionTable">
+                                <thead><tr><th>中药名称</th><th>剂量</th><th>功效</th></tr></thead>
+                                <tbody id="prescriptionBody"></tbody>
+                            </table>
+                            <p style="margin-top: 15px; color: #6c757d; font-style: italic;" id="modificationSuggestion">-</p>
+                        </div>
+
+                        <div class="result-card">
+                            <h3><span class="icon">🏠</span>调护建议</h3>
+                            <ul id="careSuggestions"></ul>
+                        </div>
+
+                        <div class="warning-box">
+                            <p><strong>⚠️ 温馨提示：</strong>本系统仅供参考，不能替代专业中医师的诊断。如有不适，请及时咨询专业中医师进行面诊辨证。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const tongueImage = document.getElementById('tongueImage');
+        const sublingualImage = document.getElementById('sublingualImage');
+        const tongueUpload = document.getElementById('tongueUpload');
+        const sublingualUpload = document.getElementById('sublingualUpload');
+
+        tongueImage.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = document.createElement('img');
+                    img.src = event.target.result;
+                    tongueUpload.appendChild(img);
+                    tongueUpload.classList.add('has-image');
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        sublingualImage.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = document.createElement('img');
+                    img.src = event.target.result;
+                    sublingualUpload.appendChild(img);
+                    sublingualUpload.classList.add('has-image');
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        let currentDiagnosisId = null;
+
+        function loadPatientList() {
+            const records = getDiagnosisRecords();
+            const list = document.getElementById('patientList');
+            const count = document.getElementById('recordCount');
+            
+            count.textContent = records.length;
+            
+            if (records.length === 0) {
+                list.innerHTML = `<div class="empty-state"><div class="icon">📝</div><h3>暂无诊断记录</h3><p>请先录入患者信息进行诊断</p></div>`;
+                return;
+            }
+
+            list.innerHTML = records.map(record => `
+                <div class="patient-item" data-id="${record.id}" onclick="loadDiagnosis('${record.id}')">
+                    <div class="patient-name">${record.name} <span class="gender-badge">${record.gender}</span></div>
+                    <div class="patient-info">
+                        <span>${record.age}岁</span>
+                        <span>${formatDate(record.time)}</span>
+                    </div>
+                    <div class="diagnosis-summary">
+                        ${record.syndromes.map((s, i) => `<span class="${i === 0 ? '' : 'secondary'}">${s}</span>`).join('')}
+                    </div>
+                    <div class="diagnosis-time">${record.time}</div>
+                    <button class="delete-btn" onclick="event.stopPropagation(); deleteRecord('${record.id}')">删除</button>
+                </div>
+            `).join('');
+        }
+
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            const now = new Date();
+            const diff = now.getTime() - date.getTime();
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            
+            if (days === 0) return '今天';
+            if (days === 1) return '昨天';
+            if (days < 7) return `${days}天前`;
+            return `${date.getMonth() + 1}/${date.getDate()}`;
+        }
+
+        function getDiagnosisRecords() {
+            const records = localStorage.getItem('tongueDiagnosisRecords');
+            return records ? JSON.parse(records) : [];
+        }
+
+        function saveDiagnosisRecord(data) {
+            const records = getDiagnosisRecords();
+            const record = {
+                id: Date.now().toString(),
+                time: new Date().toLocaleString('zh-CN'),
+                ...data
+            };
+            records.unshift(record);
+            localStorage.setItem('tongueDiagnosisRecords', JSON.stringify(records));
+            return record.id;
+        }
+
+        function deleteRecord(id) {
+            if (!confirm('确定要删除这条诊断记录吗？')) return;
+            const records = getDiagnosisRecords().filter(r => r.id !== id);
+            localStorage.setItem('tongueDiagnosisRecords', JSON.stringify(records));
+            loadPatientList();
+            if (currentDiagnosisId === id) {
+                goBack();
+            }
+        }
+
+        function loadDiagnosis(id) {
+            const records = getDiagnosisRecords();
+            const record = records.find(r => r.id === id);
+            if (!record) return;
+
+            currentDiagnosisId = id;
+            document.getElementById('resultName').textContent = record.name;
+            document.getElementById('resultAge').textContent = record.age + '岁';
+            document.getElementById('resultGender').textContent = record.gender;
+
+            generateTongueAnalysis(record.tongueFeatures);
+            generateYinYang(record.yinYang);
+            generateXuShi(record.xuShi);
+            generateSyndromeTypes(record.syndromes);
+            document.getElementById('syndromeDescription').textContent = record.syndromeDescription;
+            document.getElementById('diagnosisThinking').textContent = record.diagnosisThinking;
+            document.getElementById('treatmentMethod').textContent = record.treatmentMethod;
+
+            if (record.gaofangData) {
+                generateGaofang(record.gaofangData);
+            } else {
+                const gaofangData = getGaofangRecommendation(record.syndromes, record.gender, parseInt(record.age));
+                generateGaofang(gaofangData);
+            }
+
+            const prescriptionBody = document.getElementById('prescriptionBody');
+            prescriptionBody.innerHTML = '';
+            record.prescription.forEach(item => {
+                const row = document.createElement('tr');
+                row.innerHTML = `<td>${item.name}</td><td>${item.dosage}</td><td>${item.effect}</td>`;
+                prescriptionBody.appendChild(row);
+            });
+
+            document.getElementById('modificationSuggestion').textContent = record.modificationSuggestion;
+
+            const careList = document.getElementById('careSuggestions');
+            careList.innerHTML = '';
+            record.careSuggestions.forEach(suggestion => {
+                const li = document.createElement('li');
+                li.textContent = suggestion;
+                careList.appendChild(li);
+            });
+
+            document.getElementById('tab-form').classList.remove('active');
+            document.getElementById('tab-result').classList.add('active');
+            document.getElementById('form-section').style.display = 'none';
+            document.getElementById('result-section').classList.add('active');
+
+            document.querySelectorAll('.patient-item').forEach(item => item.classList.remove('active'));
+            document.querySelector(`[data-id="${id}"]`).classList.add('active');
+        }
+
+        function submitForm() {
+            const name = document.getElementById('patientName').value.trim();
+            const age = document.getElementById('patientAge').value;
+            const gender = document.getElementById('patientGender').value;
+            const symptoms = document.getElementById('symptoms').value.trim();
+            const tongueFile = tongueImage.files[0];
+            const sublingualFile = sublingualImage.files[0];
+
+            if (!name) { alert('请输入患者姓名'); return; }
+            if (!age || age < 1 || age > 120) { alert('请输入有效年龄（1-120岁）'); return; }
+            if (!gender) { alert('请选择患者性别'); return; }
+            if (!symptoms) { alert('请输入主诉症状'); return; }
+            if (!tongueFile) { alert('请上传舌象照片'); return; }
+            if (!sublingualFile) { alert('请上传舌底照片'); return; }
+
+            document.getElementById('resultName').textContent = name;
+            document.getElementById('resultAge').textContent = age + '岁';
+            document.getElementById('resultGender').textContent = gender;
+
+            const diagnosisData = analyzeSymptoms(symptoms, parseInt(age));
+            generateTongueAnalysis(diagnosisData.tongueFeatures);
+            generateYinYang(diagnosisData.yinYang);
+            generateXuShi(diagnosisData.xuShi);
+            generateSyndromeTypes(diagnosisData.syndromes);
+            document.getElementById('syndromeDescription').textContent = diagnosisData.syndromeDescription;
+            document.getElementById('diagnosisThinking').textContent = diagnosisData.diagnosisThinking;
+            document.getElementById('treatmentMethod').textContent = diagnosisData.treatmentMethod;
+
+            const gaofangData = getGaofangRecommendation(diagnosisData.syndromes.map(s => s.name), gender, parseInt(age));
+            generateGaofang(gaofangData);
+
+            const prescriptionBody = document.getElementById('prescriptionBody');
+            prescriptionBody.innerHTML = '';
+            diagnosisData.prescription.forEach(item => {
+                const row = document.createElement('tr');
+                row.innerHTML = `<td>${item.name}</td><td>${item.dosage}</td><td>${item.effect}</td>`;
+                prescriptionBody.appendChild(row);
+            });
+
+            document.getElementById('modificationSuggestion').textContent = diagnosisData.modificationSuggestion;
+
+            const careList = document.getElementById('careSuggestions');
+            careList.innerHTML = '';
+            diagnosisData.careSuggestions.forEach(suggestion => {
+                const li = document.createElement('li');
+                li.textContent = suggestion;
+                careList.appendChild(li);
+            });
+
+            const recordData = {
+                name,
+                age,
+                gender,
+                symptoms,
+                syndromes: diagnosisData.syndromes.map(s => s.name),
+                tongueFeatures: diagnosisData.tongueFeatures,
+                yinYang: diagnosisData.yinYang,
+                xuShi: diagnosisData.xuShi,
+                syndromeDescription: diagnosisData.syndromeDescription,
+                diagnosisThinking: diagnosisData.diagnosisThinking,
+                treatmentMethod: diagnosisData.treatmentMethod,
+                gaofangData,
+                prescription: diagnosisData.prescription,
+                modificationSuggestion: diagnosisData.modificationSuggestion,
+                careSuggestions: diagnosisData.careSuggestions
+            };
+
+            currentDiagnosisId = saveDiagnosisRecord(recordData);
+            loadPatientList();
+
+            document.getElementById('tab-form').classList.remove('active');
+            document.getElementById('tab-result').classList.add('active');
+            document.getElementById('form-section').style.display = 'none';
+            document.getElementById('result-section').classList.add('active');
+        }
+
+        function generateTongueAnalysis(features) {
+            const analysisDiv = document.getElementById('tongueAnalysis');
+            analysisDiv.innerHTML = '';
+            Object.entries(features).forEach(([key, value]) => {
+                const featureDiv = document.createElement('div');
+                featureDiv.className = 'tongue-feature';
+                featureDiv.innerHTML = `<div class="label">${key}</div><div class="value">${value}</div>`;
+                analysisDiv.appendChild(featureDiv);
+            });
+        }
+
+        function generateYinYang(yinYang) {
+            const section = document.getElementById('yinYangSection');
+            section.innerHTML = `
+                <div class="yin-yang-card yin"><div class="title">阴</div><div class="score">${yinYang.yinScore}%</div><div class="description">${yinYang.yinDesc}</div></div>
+                <div class="yin-yang-card yang"><div class="title">阳</div><div class="score">${yinYang.yangScore}%</div><div class="description">${yinYang.yangDesc}</div></div>
+            `;
+        }
+
+        function generateXuShi(xuShi) {
+            const section = document.getElementById('xuShiSection');
+            section.innerHTML = `
+                <div class="xu-shi-card xu"><div class="title">虚证</div><div class="score">${xuShi.xuScore}%</div><div class="description">${xuShi.xuDesc}</div></div>
+                <div class="xu-shi-card shi"><div class="title">实证</div><div class="score">${xuShi.shiScore}%</div><div class="description">${xuShi.shiDesc}</div></div>
+            `;
+        }
+
+        function generateSyndromeTypes(syndromes) {
+            const container = document.getElementById('syndromeTypes');
+            container.innerHTML = '';
+            syndromes.forEach((syndrome, index) => {
+                const typeDiv = document.createElement('div');
+                const classes = ['syndrome-type', 'secondary', 'tertiary'];
+                typeDiv.className = `syndrome-type ${classes[index % 3]}`;
+                typeDiv.textContent = syndrome.name;
+                container.appendChild(typeDiv);
+            });
+        }
+
+        function getGaofangRecommendation(syndromes, gender, age) {
+            const gaofangProducts = {
+                '平和质': {
+                    name: '九合平膏',
+                    description: '调和阴阳，健脾益气，适合平和体质日常调养',
+                    ingredients: ['山药', '桑葚', '白果', '橘皮', '黄精', '莲子', '牡蛎', '茯苓', '薏苡仁']
+                },
+                '气虚证': {
+                    name: '九合正膏',
+                    description: '健脾益气，补中安神，适合气虚体质',
+                    ingredients: ['莲子', '黄精', '山药', '茯苓', '扁豆', '大枣', '茯皮', '砂仁', '甘草', '橘皮', '龙眼肉']
+                },
+                '阳虚证': {
+                    name: '九合照膏',
+                    description: '温阳散寒，补肾健脾，适合阳虚体质',
+                    ingredients: ['小茴香', '肉桂', '紫苏', '覆盆子', '枸杞子', '百合', '薤白', '牡蛎', '甘草', '丁香', '决明子']
+                },
+                '阴虚证': {
+                    name: '九合泽膏',
+                    description: '滋阴润燥，生津止渴，适合阴虚体质',
+                    ingredients: ['乌梅', '百合', '玉竹', '桑叶', '桑葚', '鲜芦根', '砂仁', '橘皮', '鸡内金', '杏仁', '黄精', '甘草']
+                },
+                '痰湿证': {
+                    name: '九合化膏',
+                    description: '健脾祛湿，化痰消脂，适合痰湿体质',
+                    ingredients: ['葛根', '肉豆蔻', '紫苏子', '莱菔子', '橘红', '昆布', '茯苓', '砂仁', '薏苡仁', '山楂', '荷叶', '决明子', '肉桂']
+                },
+                '湿热证': {
+                    name: '九合凉膏',
+                    description: '清热利湿，解毒消肿，适合湿热体质',
+                    ingredients: ['藿香', '薏苡仁', '蒲公英', '金银花', '淡竹叶', '杏仁', '赤小豆', '马齿苋']
+                },
+                '血瘀证': {
+                    name: '九合丽膏',
+                    description: '活血化瘀，理气调经，适合血瘀体质',
+                    ingredients: ['葛根', '山楂', '桃仁', '甘草', '白芷', '橘红', '肉桂', '玫瑰花', '槐米']
+                },
+                '肝郁气滞证': {
+                    name: '九合舒膏',
+                    description: '疏肝理气，解郁安神，适合气郁体质',
+                    ingredients: ['香橼', '紫苏', '佛手', '代代花', '刀豆', '薄荷', '丁香', '橘皮', '青果', '百合', '甘草']
+                },
+                '特禀质': {
+                    name: '九合敏膏',
+                    description: '益气固表，祛风脱敏，适合特禀体质',
+                    ingredients: ['乌梅', '百合', '紫苏', '薏苡仁', '藿香', '鱼腥草', '甘草', '白芷', '山楂', '马齿苋', '大枣']
+                }
+            };
+
+            const recommendations = [];
+            let suggestion = '';
+            let usage = '';
+
+            syndromes.forEach(syndrome => {
+                const syndromeName = syndrome.replace('证', '');
+                if (gaofangProducts[syndrome] || gaofangProducts[syndromeName]) {
+                    const key = gaofangProducts[syndrome] ? syndrome : syndromeName;
+                    recommendations.push(gaofangProducts[key]);
+                }
+            });
+
+            if (recommendations.length === 0) {
+                recommendations.push(gaofangProducts['平和质']);
+            }
+
+            if (age >= 65) {
+                suggestion = '老年患者体质多虚，建议以补益为主，酌情配合清热利湿之品。';
+                usage = '18岁以上，2-4袋/日，一般不超过4袋/日，最多不超过9袋/日，两种为佳；饭前饭后皆可，与用餐隔开半小时，如遇低温天气可使用热水冲服。';
+            } else if (age >= 18) {
+                if (gender === '女') {
+                    suggestion = '女性患者可根据体质选择日间补气健脾、夜间滋阴养血的搭配方案。';
+                    usage = '18岁以上，2-4袋/日，一般不超过4袋/日，最多不超过9袋/日，两种为佳；饭前饭后皆可，与用餐隔开半小时。';
+                } else {
+                    suggestion = '男性患者可根据体质选择日间祛湿化痰、夜间清热养阴的搭配方案。';
+                    usage = '18岁以上，2-4袋/日，一般不超过4袋/日，最多不超过9袋/日，两种为佳；饭前饭后皆可，与用餐隔开半小时。';
+                }
+            } else if (age >= 8) {
+                suggestion = '青少年患者体质渐成，建议以调理脾胃为主，用量酌情减少。';
+                usage = '8-18岁青少年，1-2袋/日，一般不超过2袋/日，最多不超过4袋/日。';
+            } else {
+                suggestion = '幼儿体质娇嫩，建议在医师指导下使用。';
+                usage = '3-8岁幼儿，0.5-1袋/日，一般不超过1袋/日，最多不超过2袋/日。';
+            }
+
+            return { recommendations, suggestion, usage };
+        }
+
+        function generateGaofang(gaofangData) {
+            const section = document.getElementById('gaofangSection');
+            
+            let html = '';
+            gaofangData.recommendations.forEach((gaofang, index) => {
+                html += `
+                    <div class="gaofang-card">
+                        <div class="gaofang-header">
+                            <span class="gaofang-name">${gaofang.name}</span>
+                            <span class="gaofang-time">${index === 0 ? '日间服用' : '夜间服用'}</span>
+                        </div>
+                        <p class="gaofang-description">${gaofang.description}</p>
+                        <div class="gaofang-ingredients">
+                            <div class="label">主要成分：</div>
+                            <div class="items">
+                                ${gaofang.ingredients.map(item => `<span class="item">${item}</span>`).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            html += `
+                <div class="gaofang-suggestion">
+                    <div class="title">📌 搭配建议</div>
+                    <div class="content">${gaofangData.suggestion}</div>
+                </div>
+                <div class="gaofang-usage">
+                    <div class="title">💊 用法用量</div>
+                    <div class="content">${gaofangData.usage}</div>
+                </div>
+            `;
+
+            section.innerHTML = html;
+        }
+
+        function analyzeSymptoms(symptoms, age) {
+            const lower = symptoms.toLowerCase();
+            const syndromePatterns = [
+                { name: '气虚证', keywords: ['乏力', '疲劳', '气短', '出汗', '少气懒言', '精神不振'], weight: 0.8 },
+                { name: '阳虚证', keywords: ['怕冷', '手脚冰凉', '畏寒', '腹泻', '喜热饮', '夜尿多'], weight: 0.7 },
+                { name: '阴虚证', keywords: ['口干', '口苦', '烦躁', '失眠', '便秘', '手足心热', '潮热'], weight: 0.75 },
+                { name: '痰湿证', keywords: ['肥胖', '痰多', '胸闷', '大便黏', '身体沉重'], weight: 0.8 },
+                { name: '湿热证', keywords: ['长痘', '口苦', '口臭', '小便黄', '大便黏腻'], weight: 0.7 },
+                { name: '血瘀证', keywords: ['疼痛', '麻木', '暗沉', '瘀斑', '痛经', '血块'], weight: 0.65 },
+                { name: '肝郁气滞证', keywords: ['焦虑', '抑郁', '胸闷', '叹气', '烦躁', '易怒'], weight: 0.7 }
+            ];
+
+            const matchedSyndromes = syndromePatterns.filter(pattern => 
+                pattern.keywords.some(keyword => lower.includes(keyword))
+            ).sort((a, b) => b.weight - a.weight);
+
+            const numSyndromes = age >= 65 ? Math.min(matchedSyndromes.length, 5) : 
+                                age >= 18 ? Math.min(matchedSyndromes.length, 3) : 
+                                Math.min(matchedSyndromes.length, 2);
+            const mainSyndromes = matchedSyndromes.slice(0, numSyndromes);
+
+            let yinScore = 50, yangScore = 50;
+            let xuScore = 50, shiScore = 50;
+            let tongueFeatures = { '舌质颜色': '淡红', '舌苔颜色': '薄白', '舌苔厚薄': '薄', '舌体形态': '适中', '舌下络脉': '正常' };
+
+            mainSyndromes.forEach(syndrome => {
+                if (syndrome.name === '阴虚证') { yinScore += 20; yangScore -= 20; xuScore += 15; tongueFeatures['舌质颜色'] = '红绛'; tongueFeatures['舌苔颜色'] = '少苔或无苔'; tongueFeatures['舌苔厚薄'] = '薄'; }
+                else if (syndrome.name === '阳虚证') { yangScore += 20; yinScore -= 20; xuScore += 15; tongueFeatures['舌质颜色'] = '淡胖'; tongueFeatures['舌苔颜色'] = '白滑'; tongueFeatures['舌体形态'] = '胖大，边有齿痕'; }
+                else if (syndrome.name === '气虚证') { xuScore += 20; tongueFeatures['舌质颜色'] = '淡白'; tongueFeatures['舌体形态'] = '胖大，有齿痕'; tongueFeatures['舌苔颜色'] = '薄白'; }
+                else if (syndrome.name === '痰湿证') { shiScore += 15; yinScore += 10; tongueFeatures['舌质颜色'] = '淡红或淡胖'; tongueFeatures['舌苔颜色'] = '白腻'; tongueFeatures['舌苔厚薄'] = '厚'; tongueFeatures['舌体形态'] = '胖大'; }
+                else if (syndrome.name === '湿热证') { shiScore += 20; yinScore -= 10; tongueFeatures['舌质颜色'] = '红'; tongueFeatures['舌苔颜色'] = '黄腻'; tongueFeatures['舌苔厚薄'] = '厚'; }
+                else if (syndrome.name === '血瘀证') { shiScore += 15; tongueFeatures['舌质颜色'] = '紫暗'; tongueFeatures['舌苔颜色'] = '薄白或薄黄'; tongueFeatures['舌下络脉'] = '迂曲扩张'; }
+                else if (syndrome.name === '肝郁气滞证') { shiScore += 10; tongueFeatures['舌质颜色'] = '淡红'; tongueFeatures['舌苔颜色'] = '薄白'; tongueFeatures['舌体形态'] = '偏瘦'; }
+            });
+
+            yinScore = Math.min(100, Math.max(0, yinScore));
+            yangScore = Math.min(100, Math.max(0, yangScore));
+            xuScore = Math.min(100, Math.max(0, xuScore));
+            shiScore = Math.min(100, Math.max(0, shiScore));
+
+            const yinYang = {
+                yinScore, yangScore,
+                yinDesc: yinScore > yangScore ? '阴盛体质，需注意滋阴降火' : yinScore === yangScore ? '阴阳平衡' : '阴不足，需注意滋阴',
+                yangDesc: yangScore > yinScore ? '阳盛体质，需注意清热泻火' : yangScore === yinScore ? '阴阳平衡' : '阳不足，需注意温阳'
+            };
+
+            const xuShi = {
+                xuScore, shiScore,
+                xuDesc: xuScore > shiScore ? '以虚证为主，需补益气血阴阳' : xuScore === shiScore ? '虚实夹杂' : '虚证不明显',
+                shiDesc: shiScore > xuScore ? '以实证为主，需祛邪外出' : shiScore === xuScore ? '虚实夹杂' : '实证不明显'
+            };
+
+            if (mainSyndromes.length === 0) mainSyndromes.push({ name: '平和质', keywords: [], weight: 1.0 });
+
+            const diagnosisData = generateDiagnosisData(mainSyndromes, yinYang, xuShi);
+            diagnosisData.tongueFeatures = tongueFeatures;
+            diagnosisData.yinYang = yinYang;
+            diagnosisData.xuShi = xuShi;
+            diagnosisData.syndromes = mainSyndromes;
+
+            return diagnosisData;
+        }
+
+        function generateDiagnosisData(syndromes, yinYang, xuShi) {
+            const syndromeNames = syndromes.map(s => s.name);
+            const hasQiXu = syndromeNames.includes('气虚证');
+            const hasYangXu = syndromeNames.includes('阳虚证');
+            const hasYinXu = syndromeNames.includes('阴虚证');
+            const hasTanShi = syndromeNames.includes('痰湿证');
+            const hasShiRe = syndromeNames.includes('湿热证');
+            const hasXueYu = syndromeNames.includes('血瘀证');
+            const hasGanYu = syndromeNames.includes('肝郁气滞证');
+            const isPingHe = syndromeNames.includes('平和质');
+
+            if (isPingHe) {
+                return {
+                    syndromeDescription: '平和质是中医认为的健康体质，阴阳气血调和，脏腑功能正常。',
+                    diagnosisThinking: '依据《中医体质分类与判定》标准，患者体质平和，脏腑功能正常，阴阳平衡，虚实调和。',
+                    treatmentMethod: '治法：调养为主，无需特殊治疗。治疗思路：保持良好的生活习惯，维持身体的阴阳平衡状态。',
+                    prescription: [],
+                    modificationSuggestion: '无需特殊用药，以饮食调理和生活方式管理为主。',
+                    careSuggestions: ['饮食调理：保持均衡饮食，不偏食，多吃蔬菜水果、五谷杂粮、优质蛋白', '生活起居：保持规律作息，避免熬夜，保证充足睡眠（7-8小时/天）', '运动锻炼：适当进行中等强度运动，如快走、慢跑、游泳、球类等，每周3-5次', '情志调节：保持心情舒畅，积极乐观，避免过度情绪波动']
+                };
+            }
+
+            let description = '患者体质为' + syndromeNames.join('、') + '。';
+            if (hasQiXu) description += '气虚证表现为神疲乏力、少气懒言、自汗等症状；';
+            if (hasYangXu) description += '阳虚证表现为畏寒怕冷、四肢不温、大便稀溏等症状；';
+            if (hasYinXu) description += '阴虚证表现为口干咽燥、手足心热、潮热盗汗等症状；';
+            if (hasTanShi) description += '痰湿证表现为体型肥胖、胸闷痰多、大便黏腻等症状；';
+            if (hasShiRe) description += '湿热证表现为口苦口臭、面部油腻、痤疮频发等症状；';
+            if (hasXueYu) description += '血瘀证表现为疼痛如刺、固定不移、面色晦暗等症状；';
+            if (hasGanYu) description += '肝郁气滞证表现为情绪抑郁、胸闷叹气、胸胁胀痛等症状。';
+
+            let thinking = '综合分析：';
+            thinking += yinYang.yinScore > yinYang.yangScore ? '患者偏于阴虚，' : yinYang.yangScore > yinYang.yinScore ? '患者偏于阳虚，' : '患者阴阳平衡，';
+            thinking += xuShi.xuScore > xuShi.shiScore ? '以虚证为主，' : xuShi.shiScore > xuShi.xuScore ? '以实证为主，' : '虚实夹杂，';
+            thinking += '结合舌象特征分析：';
+            if (hasQiXu) thinking += '舌质淡白、舌边有齿痕，提示脾胃气虚；';
+            if (hasYangXu) thinking += '舌质淡胖、舌苔白滑，提示脾肾阳虚，水湿内停；';
+            if (hasYinXu) thinking += '舌质红绛、舌苔少或无苔，提示阴液亏虚，虚火内生；';
+            if (hasTanShi) thinking += '舌体胖大、舌苔白腻，提示脾虚湿盛，痰湿内蕴；';
+            if (hasShiRe) thinking += '舌质红、舌苔黄腻，提示湿热内蕴；';
+            if (hasXueYu) thinking += '舌质紫暗、有瘀斑瘀点，舌下络脉迂曲扩张，提示瘀血内阻；';
+            if (hasGanYu) thinking += '舌质淡红、舌苔薄白，提示肝气郁结，气机不畅。';
+
+            let treatment = '', prescription = [], modification = '', care = [];
+
+            if (hasQiXu && hasTanShi) {
+                treatment = '治法：益气健脾，祛湿化痰。治疗思路：遵《脾胃论》"脾胃气虚，则下流于肾，阴火得以乘其土位"及《素问·至真要大论》"湿淫于内，治以苦热，佐以酸淡"之论，采用补中益气汤合二陈汤加减。';
+                prescription = [{ name: '黄芪', dosage: '30g', effect: '补气升阳，固表止汗' }, { name: '党参', dosage: '15g', effect: '补中益气，健脾益肺' }, { name: '白术', dosage: '12g', effect: '健脾益气，燥湿利水' }, { name: '陈皮', dosage: '10g', effect: '理气健脾，燥湿化痰' }, { name: '半夏', dosage: '10g', effect: '燥湿化痰，降逆止呕' }, { name: '茯苓', dosage: '15g', effect: '利水渗湿，健脾宁心' }, { name: '薏苡仁', dosage: '20g', effect: '利水渗湿，健脾止泻' }, { name: '炙甘草', dosage: '6g', effect: '益气补中，调和诸药' }];
+                modification = '加减建议（参考王琦医案）：若兼见腹胀明显，加厚朴10g、枳实10g；若兼见肥胖明显，加荷叶15g、山楂15g；若兼见胸闷痰多，加瓜蒌15g、薤白10g。';
+                care = ['饮食调理：多吃补气健脾祛湿食物，如山药、薏米、红豆、冬瓜、生姜等，避免油腻、甜腻食物', '生活起居：保持室内干燥，避免潮湿环境', '运动锻炼：加强有氧运动，促进水湿代谢', '情志调节：保持心情舒畅，避免过度思虑'];
+            } else if (hasYinXu && hasShiRe) {
+                treatment = '治法：滋阴降火，清热利湿。治疗思路：遵《素问·至真要大论》"诸寒之而热者取之阴"及"湿淫于内，治以苦热"之论，采用知柏地黄丸合龙胆泻肝汤加减。';
+                prescription = [{ name: '知母', dosage: '10g', effect: '清热泻火，滋阴润燥' }, { name: '黄柏', dosage: '10g', effect: '清热燥湿，泻火解毒' }, { name: '熟地', dosage: '20g', effect: '补血养阴，填精益髓' }, { name: '山茱萸', dosage: '12g', effect: '补益肝肾，收涩固脱' }, { name: '山药', dosage: '15g', effect: '益气养阴，补脾肺肾' }, { name: '龙胆草', dosage: '10g', effect: '清热燥湿，泻肝胆火' }, { name: '泽泻', dosage: '12g', effect: '利水渗湿，泄热通淋' }, { name: '丹皮', dosage: '10g', effect: '清热凉血，活血化瘀' }];
+                modification = '加减建议（参考路志正经验）：若兼见失眠严重，加酸枣仁15g、夜交藤20g；若兼见皮肤瘙痒，加苦参10g、白鲜皮15g；若兼见便秘，加大黄6g。';
+                care = ['饮食调理：多吃滋阴清热食物，如银耳、百合、绿豆、苦瓜等，避免辛辣燥热食物', '生活起居：保持室内湿润，避免熬夜', '皮肤护理：保持皮肤清洁，避免使用油性护肤品', '情志调节：保持心情平静，避免急躁易怒'];
+            } else if (hasYangXu && hasXueYu) {
+                treatment = '治法：温阳散寒，活血化瘀。治疗思路：遵《伤寒论》"无热恶寒者，发于阴也"及《素问·调经论》"血气不和，百病乃变化而生"之论，采用附子理中汤合血府逐瘀汤加减。';
+                prescription = [{ name: '制附子', dosage: '6g', effect: '回阳救逆，补火助阳' }, { name: '干姜', dosage: '10g', effect: '温中散寒，回阳通脉' }, { name: '党参', dosage: '15g', effect: '补中益气，健脾益肺' }, { name: '桃仁', dosage: '10g', effect: '活血祛瘀，润肠通便' }, { name: '红花', dosage: '10g', effect: '活血通经，散瘀止痛' }, { name: '当归', dosage: '12g', effect: '补血活血，调经止痛' }, { name: '川芎', dosage: '10g', effect: '活血行气，祛风止痛' }, { name: '炙甘草', dosage: '6g', effect: '益气补中，调和诸药' }];
+                modification = '加减建议（参考邓铁涛经验）：若兼见腰膝酸软，加杜仲12g、牛膝12g；若兼见疼痛剧烈，加延胡索12g、郁金10g；若兼见水肿，加茯苓15g、泽泻12g。';
+                care = ['饮食调理：多吃温热活血食物，如羊肉、生姜、山楂、黑木耳等，避免生冷寒凉食物', '生活起居：注意保暖，避免受凉', '运动锻炼：适当进行散步、慢跑等温和运动', '按摩保健：常按摩足三里、血海等穴位'];
+            } else if (hasQiXu) {
+                treatment = '治法：益气健脾。治疗思路：遵《脾胃论》"脾胃气虚，则下流于肾，阴火得以乘其土位"之论，采用补中益气汤加减。';
+                prescription = [{ name: '黄芪', dosage: '30g', effect: '补气升阳，固表止汗' }, { name: '党参', dosage: '15g', effect: '补中益气，健脾益肺' }, { name: '白术', dosage: '12g', effect: '健脾益气，燥湿利水' }, { name: '升麻', dosage: '6g', effect: '发表透疹，升举阳气' }, { name: '柴胡', dosage: '6g', effect: '和解少阳，疏肝升阳' }, { name: '当归', dosage: '10g', effect: '补血活血，调经止痛' }, { name: '陈皮', dosage: '10g', effect: '理气健脾，燥湿化痰' }, { name: '炙甘草', dosage: '6g', effect: '益气补中，调和诸药' }];
+                modification = '加减建议（参考王琦医案）：若兼见血虚，加熟地15g、白芍12g；若兼阳虚，加附子6g、干姜6g；若自汗甚，加浮小麦30g、麻黄根10g。';
+                care = ['饮食调理：多吃补气健脾食物，如山药、薏米、红枣、桂圆、鸡肉、牛肉等', '生活起居：避免过度劳累，保证充足睡眠', '情志调节：保持心情舒畅，避免过度思虑', '穴位保健：常按足三里、气海、关元等穴位'];
+            } else if (hasYangXu) {
+                treatment = '治法：温阳散寒。治疗思路：遵《伤寒论》"无热恶寒者，发于阴也"之论，采用附子理中汤加减。';
+                prescription = [{ name: '制附子', dosage: '6g', effect: '回阳救逆，补火助阳' }, { name: '干姜', dosage: '10g', effect: '温中散寒，回阳通脉' }, { name: '党参', dosage: '15g', effect: '补中益气，健脾益肺' }, { name: '白术', dosage: '12g', effect: '健脾益气，燥湿利水' }, { name: '肉桂', dosage: '3g', effect: '补火助阳，散寒止痛' }, { name: '吴茱萸', dosage: '6g', effect: '散寒止痛，降逆止呕' }, { name: '补骨脂', dosage: '10g', effect: '补肾壮阳，固精缩尿' }, { name: '炙甘草', dosage: '6g', effect: '益气补中，调和诸药' }];
+                modification = '加减建议（参考邓铁涛经验）：若兼见腰膝酸软，加杜仲12g、牛膝12g；若兼见水肿，加茯苓15g、泽泻12g；若兼见腹泻不止，加肉豆蔻10g、五味子6g。';
+                care = ['饮食调理：多吃温热性食物，如羊肉、狗肉、生姜、桂圆、韭菜等', '生活起居：注意保暖，避免受凉', '运动锻炼：适当进行散步、慢跑等温和运动', '艾灸保健：常艾灸关元、命门、足三里等穴位'];
+            } else if (hasYinXu) {
+                treatment = '治法：滋阴降火。治疗思路：遵《素问·至真要大论》"诸寒之而热者取之阴"之论，采用六味地黄丸合知柏地黄丸加减。';
+                prescription = [{ name: '熟地', dosage: '20g', effect: '补血养阴，填精益髓' }, { name: '山茱萸', dosage: '12g', effect: '补益肝肾，收涩固脱' }, { name: '山药', dosage: '15g', effect: '益气养阴，补脾肺肾' }, { name: '泽泻', dosage: '10g', effect: '利水渗湿，泄热通淋' }, { name: '茯苓', dosage: '12g', effect: '利水渗湿，健脾宁心' }, { name: '丹皮', dosage: '10g', effect: '清热凉血，活血化瘀' }, { name: '知母', dosage: '10g', effect: '清热泻火，滋阴润燥' }, { name: '黄柏', dosage: '10g', effect: '清热燥湿，泻火解毒' }];
+                modification = '加减建议（参考路志正经验）：若兼见失眠严重，加酸枣仁15g、夜交藤20g；若兼见咳嗽咽干，加沙参15g、麦冬15g；若兼见潮热盗汗，加地骨皮12g、银柴胡10g。';
+                care = ['饮食调理：多吃滋阴润燥食物，如银耳、百合、枸杞、梨、鸭肉等', '生活起居：保持室内湿润，避免熬夜', '情志调节：保持心情平静，避免急躁易怒', '穴位保健：常按三阴交、太溪、涌泉等穴位'];
+            } else if (hasTanShi) {
+                treatment = '治法：健脾祛湿，化痰消脂。治疗思路：遵《素问·至真要大论》"湿淫于内，治以苦热，佐以酸淡"之论，采用二陈汤合四君子汤加减。';
+                prescription = [{ name: '陈皮', dosage: '10g', effect: '理气健脾，燥湿化痰' }, { name: '半夏', dosage: '10g', effect: '燥湿化痰，降逆止呕' }, { name: '茯苓', dosage: '15g', effect: '利水渗湿，健脾宁心' }, { name: '白术', dosage: '12g', effect: '健脾益气，燥湿利水' }, { name: '党参', dosage: '12g', effect: '补中益气，健脾益肺' }, { name: '薏苡仁', dosage: '20g', effect: '利水渗湿，健脾止泻' }, { name: '冬瓜皮', dosage: '15g', effect: '利水消肿，清热解暑' }, { name: '炙甘草', dosage: '6g', effect: '益气补中，调和诸药' }];
+                modification = '加减建议（参考王琦经验）：若兼见腹胀明显，加厚朴10g、枳实10g；若兼见肥胖明显，加荷叶15g、山楂15g；若兼见胸闷痰多，加瓜蒌15g、薤白10g。';
+                care = ['饮食调理：多吃健脾祛湿食物，如薏米、红豆、冬瓜、白萝卜等', '生活起居：保持室内干燥，避免潮湿环境', '运动锻炼：加强有氧运动，促进水湿代谢', '情志调节：保持心情舒畅'];
+            } else if (hasShiRe) {
+                treatment = '治法：清热利湿。治疗思路：遵《素问·阴阳应象大论》"湿胜则濡泄，热胜则肿"之论，采用龙胆泻肝汤加减。';
+                prescription = [{ name: '龙胆草', dosage: '10g', effect: '清热燥湿，泻肝胆火' }, { name: '黄芩', dosage: '10g', effect: '清热燥湿，泻火解毒' }, { name: '栀子', dosage: '10g', effect: '泻火除烦，清热利湿' }, { name: '泽泻', dosage: '12g', effect: '利水渗湿，泄热通淋' }, { name: '木通', dosage: '6g', effect: '利尿通淋，清心泻火' }, { name: '车前子', dosage: '15g', effect: '清热利尿，渗湿止泻' }, { name: '当归', dosage: '10g', effect: '补血活血，调经止痛' }, { name: '生地', dosage: '15g', effect: '清热凉血，养阴生津' }];
+                modification = '加减建议：若兼见便秘，加大黄6g、枳实10g；若兼见皮肤瘙痒或痤疮，加苦参10g、白鲜皮15g；若兼见胸闷腹胀，加藿香10g、佩兰10g。';
+                care = ['饮食调理：多吃清热利湿食物，如绿豆、苦瓜、芹菜、冬瓜等', '生活起居：保持室内通风干燥，避免闷热潮湿环境', '皮肤护理：保持皮肤清洁', '运动锻炼：适当进行运动'];
+            } else if (hasXueYu) {
+                treatment = '治法：活血化瘀。治疗思路：遵《素问·调经论》"血气不和，百病乃变化而生"之论，采用血府逐瘀汤加减。';
+                prescription = [{ name: '桃仁', dosage: '10g', effect: '活血祛瘀，润肠通便' }, { name: '红花', dosage: '10g', effect: '活血通经，散瘀止痛' }, { name: '当归', dosage: '12g', effect: '补血活血，调经止痛' }, { name: '川芎', dosage: '10g', effect: '活血行气，祛风止痛' }, { name: '赤芍', dosage: '12g', effect: '清热凉血，散瘀止痛' }, { name: '生地', dosage: '15g', effect: '清热凉血，养阴生津' }, { name: '牛膝', dosage: '12g', effect: '逐瘀通经，补肝肾' }, { name: '桔梗', dosage: '6g', effect: '宣肺，利咽，祛痰' }];
+                modification = '加减建议（参考邓铁涛经验）：若兼见气虚，加黄芪20g、党参15g；若兼见寒凝血瘀，加桂枝10g、干姜6g；若兼见疼痛剧烈，加延胡索12g、郁金10g。';
+                care = ['饮食调理：多吃活血化瘀食物，如山楂、黑木耳、玫瑰花、桃仁等', '生活起居：避免久坐，适当运动', '情志调节：保持心情舒畅，避免情绪压抑', '按摩保健：常按摩足三里、血海、三阴交等穴位'];
+            } else if (hasGanYu) {
+                treatment = '治法：疏肝理气，解郁安神。治疗思路：遵《素问·六元正纪大论》"木郁达之"之论，采用柴胡疏肝散加减。';
+                prescription = [{ name: '柴胡', dosage: '10g', effect: '和解少阳，疏肝升阳' }, { name: '枳壳', dosage: '10g', effect: '破气消积，化痰除痞' }, { name: '白芍', dosage: '12g', effect: '养血调经，柔肝止痛' }, { name: '川芎', dosage: '10g', effect: '活血行气，祛风止痛' }, { name: '香附', dosage: '10g', effect: '疏肝解郁，理气宽中' }, { name: '陈皮', dosage: '10g', effect: '理气健脾，燥湿化痰' }, { name: '酸枣仁', dosage: '15g', effect: '养心益肝，安神敛汗' }, { name: '炙甘草', dosage: '6g', effect: '益气补中，调和诸药' }];
+                modification = '加减建议（参考路志正经验）：若兼见失眠严重，加夜交藤20g、合欢皮15g；若兼见胸闷腹胀，加厚朴10g、木香6g；若兼见抑郁明显，加郁金10g、石菖蒲10g。';
+                care = ['饮食调理：多吃疏肝理气食物，如柑橘、玫瑰花、芹菜、佛手等', '生活起居：保持规律作息，保证充足睡眠', '情志调节：多参加社交活动，保持心情舒畅', '运动锻炼：适当进行瑜伽、太极拳等运动'];
+            }
+
+            if (syndromeNames.length > 1) {
+                description += '多种体质兼杂是常见情况，临床需综合辨证，标本兼顾。';
+                thinking += '患者同时具备多种体质特征，需综合考虑，分清主次，标本同治。';
+            }
+
+            return { syndromeDescription: description, diagnosisThinking: thinking, treatmentMethod: treatment, prescription, modificationSuggestion: modification, careSuggestions: care };
+        }
+
+        function goBack() {
+            document.getElementById('tab-form').classList.add('active');
+            document.getElementById('tab-result').classList.remove('active');
+            document.getElementById('form-section').style.display = 'block';
+            document.getElementById('result-section').classList.remove('active');
+            currentDiagnosisId = null;
+            document.querySelectorAll('.patient-item').forEach(item => item.classList.remove('active'));
+        }
+
+        function newDiagnosis() {
+            document.getElementById('patientName').value = '';
+            document.getElementById('patientAge').value = '';
+            document.getElementById('patientGender').value = '';
+            document.getElementById('symptoms').value = '';
+            document.getElementById('medicalRecord').value = '';
+            
+            const tongueImgs = tongueUpload.querySelectorAll('img');
+            tongueImgs.forEach(img => img.remove());
+            tongueUpload.classList.remove('has-image');
+            tongueImage.value = '';
+            
+            const sublingualImgs = sublingualUpload.querySelectorAll('img');
+            sublingualImgs.forEach(img => img.remove());
+            sublingualUpload.classList.remove('has-image');
+            sublingualImage.value = '';
+
+            goBack();
+        }
+
+        loadPatientList();
+    </script>
+</body>
+</html>
